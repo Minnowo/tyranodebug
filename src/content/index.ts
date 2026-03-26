@@ -1,15 +1,10 @@
 import browser from 'webextension-polyfill';
-import type { TyranoStat, TyranoVariable } from '../types/tyrano';
+import type { TyranoState } from '../types/tyrano';
 
 // Firefox wraps the page window in an Xray sandbox that hides JS globals.
 // wrappedJSObject bypasses this and exposes the real page window.
 // Chrome doesn't have wrappedJSObject so we fall back to window directly.
 const pageWin = window.wrappedJSObject ?? window;
-
-export interface TyranoState {
-    stat: TyranoStat;
-    variable: TyranoVariable;
-}
 
 function getTyranoState(): TyranoState | null {
     const tyrano = pageWin.TYRANO;
@@ -42,7 +37,7 @@ function sendState(): void {
 // Poll for state changes every second
 setInterval(sendState, 1000);
 
-// Respond to explicit requests from the popup (via background)
+// Respond to explicit requests forwarded from the background
 browser.runtime.onMessage.addListener((message) => {
     if (message.type === 'REQUEST_TYRANO_STATE') {
         return Promise.resolve({ payload: getTyranoState() });

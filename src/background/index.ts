@@ -1,18 +1,36 @@
 import browser from 'webextension-polyfill';
 
+// tabId → open DevTools panel port
+const devtoolsPorts = new Map<number, browser.Runtime.Port>();
+
 browser.runtime.onInstalled.addListener(() => {
     console.log('[tyranodebug] Extension installed');
 });
 
-browser.runtime.onMessage.addListener((message, sender) => {
-    if (!sender.tab?.id) return;
+// DevTools panel connects here with name "devtools:<tabId>"
+browser.runtime.onConnect.addListener((port) => {
+    const match = port.name.match(/^devtools:(\d+)$/);
+    if (!match) return;
 
-    if (message.type === 'TYRANO_STATE') {
-        // Forward game state to the popup if it's open
-        browser.runtime
-            .sendMessage({ type: 'TYRANO_STATE_UPDATE', payload: message.payload })
-            .catch(() => {
-                // Popup may not be open — ignore
-            });
-    }
+    const tabId = parseInt(match[1], 10);
+    devtoolsPorts.set(tabId, port);
+    port.onDisconnect.addListener(() => devtoolsPorts.delete(tabId));
+
+    // Panel is requesting the current state immediately on open
+    port.onMessage.addListener((message) => {
+        if (message.type === 'REQUEST_TYRANO_STATE') {
+            browser.tabs
+                .sendMessage(tabId, { type: 'REQUEST_TYRANO_STATE' })
+                .then((response) =>
+                    port.postMessage({ type: 'TYRANO_STATE', payload: response?.payload ?? null })
+                )
+                .catch(() => port.postMessage({ type: 'TYRANO_STATE', payload: null }));
+        }
+    });
+});
+
+// Forward periodic state pushes from the content script to the open panel
+browser.runtime.onMessage.addListener((message, sender) => {
+    if (message.type !== 'TYRANO_STATE' || !sender.tab?.id) return;
+    devtoolsPorts.get(sender.tab.id)?.postMessage(message);
 });

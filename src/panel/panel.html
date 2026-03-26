@@ -2,8 +2,7 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>tyranodebug</title>
+        <title>TyranoDebug</title>
         <style>
             * {
                 box-sizing: border-box;
@@ -12,22 +11,21 @@
             }
 
             body {
-                width: 380px;
-                min-height: 200px;
                 font-family: 'Segoe UI', system-ui, sans-serif;
                 font-size: 13px;
                 background: #1e1e2e;
                 color: #cdd6f4;
-                padding: 12px;
+                padding: 16px;
+                min-height: 100vh;
             }
 
             header {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                margin-bottom: 12px;
+                gap: 10px;
+                margin-bottom: 16px;
                 border-bottom: 1px solid #313244;
-                padding-bottom: 8px;
+                padding-bottom: 10px;
             }
 
             header h1 {
@@ -38,7 +36,7 @@
 
             #status-badge {
                 font-size: 11px;
-                padding: 2px 7px;
+                padding: 2px 8px;
                 border-radius: 99px;
                 background: #313244;
                 color: #6c7086;
@@ -49,8 +47,20 @@
                 color: #1e1e2e;
             }
 
+            #no-tyrano {
+                color: #6c7086;
+                padding: 32px 0;
+                text-align: center;
+            }
+
+            .grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+
             .section {
-                margin-bottom: 10px;
+                margin-bottom: 16px;
             }
 
             .section-title {
@@ -59,14 +69,14 @@
                 text-transform: uppercase;
                 letter-spacing: 0.05em;
                 color: #6c7086;
-                margin-bottom: 4px;
+                margin-bottom: 6px;
             }
 
             .info-row {
                 display: flex;
                 justify-content: space-between;
                 gap: 8px;
-                padding: 3px 0;
+                padding: 4px 0;
                 border-bottom: 1px solid #181825;
             }
 
@@ -82,26 +92,19 @@
             }
 
             .vars-container {
-                max-height: 150px;
+                max-height: 300px;
                 overflow-y: auto;
             }
 
-            #no-tyrano {
-                color: #6c7086;
-                text-align: center;
-                padding: 24px 0;
-            }
-
             #refresh-btn {
-                width: 100%;
-                margin-top: 10px;
-                padding: 6px;
+                padding: 5px 14px;
                 background: #313244;
                 color: #cdd6f4;
                 border: none;
                 border-radius: 6px;
                 cursor: pointer;
                 font-size: 12px;
+                margin-left: auto;
             }
 
             #refresh-btn:hover {
@@ -113,10 +116,11 @@
         <header>
             <h1>tyranodebug</h1>
             <span id="status-badge">no game</span>
+            <button id="refresh-btn">Refresh</button>
         </header>
 
         <div id="no-tyrano">
-            <p>No TyranoScript game detected on this tab.</p>
+            <p>No TyranoScript game detected on the inspected tab.</p>
         </div>
 
         <div id="game-info" style="display: none">
@@ -132,27 +136,27 @@
                 </div>
             </div>
 
-            <div class="section">
-                <div class="section-title">Variables (f.*)</div>
-                <div id="vars-container" class="vars-container">
-                    <div class="info-row" id="no-vars">
-                        <span class="key">—</span>
-                        <span class="value">none set</span>
+            <div class="grid">
+                <div class="section">
+                    <div class="section-title">Variables (f.*)</div>
+                    <div id="vars-container" class="vars-container">
+                        <div class="info-row" id="no-vars">
+                            <span class="key">—</span>
+                            <span class="value">none set</span>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="section">
-                <div class="section-title">Save variables (sf.*)</div>
-                <div id="sf-container" class="vars-container">
-                    <div class="info-row" id="no-sf">
-                        <span class="key">—</span>
-                        <span class="value">none set</span>
+                <div class="section">
+                    <div class="section-title">Save variables (sf.*)</div>
+                    <div id="sf-container" class="vars-container">
+                        <div class="info-row" id="no-sf">
+                            <span class="key">—</span>
+                            <span class="value">none set</span>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <button id="refresh-btn">Refresh</button>
     </body>
 </html>

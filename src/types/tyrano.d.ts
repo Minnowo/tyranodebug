@@ -42,6 +42,11 @@ export interface TyranoNamespace {
     kag: TyranoKag;
 }
 
+export interface TyranoState {
+    stat: TyranoStat;
+    variable: TyranoVariable;
+}
+
 declare global {
     interface Window {
         TYRANO?: TyranoNamespace;
