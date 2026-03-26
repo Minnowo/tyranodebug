@@ -1,111 +1,137 @@
 import browser from 'webextension-polyfill';
-import type { GameObjectNode, GameObjectType, TyranoState } from '../types/tyrano';
+import type { GameObjectNode, GameObjectType, ObjectDetails, TyranoState } from '../types/tyrano';
 
 const tabId = browser.devtools.inspectedWindow.tabId;
 const port = browser.runtime.connect({ name: `devtools:${tabId}` });
 
-// ── Selector helpers ──────────────────────────────────────────────────────────
+// ── Tree open-state preservation ──────────────────────────────────────────────
 
 /**
- * Returns a CSS selector that uniquely identifies the DOM element for a given
- * scene node so the content script can find and highlight it.
+ * Snapshot which tree nodes are currently expanded, keyed by their selector.
+ * Called before wiping the container so user-collapsed nodes stay closed.
  */
+function captureOpenState(container: HTMLElement): Set<string> {
+    const open = new Set<string>();
+    container.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((det) => {
+        const sel = det.querySelector<HTMLElement>('[data-highlight-selector]')?.dataset.highlightSelector;
+        if (sel) open.add(sel);
+    });
+    return open;
+}
+
+// null = first render (fall back to node.visible)
+let savedOpenState: Set<string> | null = null;
+
+// ── Selector helpers ──────────────────────────────────────────────────────────
+
 function nodeSelector(node: GameObjectNode): string {
     switch (node.type) {
-        case 'layer':
-            return `#tyrano_base .${node.name}_fore`;
-        case 'character':
-            return `#tyrano_base .tyrano_chara.${node.name}`;
-        case 'image':
-            // Match by filename fragment in the src attribute
-            return `#tyrano_base img[src*="${node.name}"]`;
-        case 'background':
-            // The background is a CSS property — highlight the parent layer div
-            return node.layerName ? `#tyrano_base .${node.layerName}_fore` : '#tyrano_base';
+        case 'layer':      return `#tyrano_base .${node.name}_fore`;
+        case 'character':  return `#tyrano_base .tyrano_chara.${node.name}`;
+        case 'image':      return `#tyrano_base img[src*="${node.name}"]`;
+        case 'background': return node.layerName ? `#tyrano_base .${node.layerName}_fore` : '#tyrano_base';
     }
 }
 
 // ── Tree rendering ────────────────────────────────────────────────────────────
 
-function typeBadge(type: GameObjectType): string {
+function typeBadge(type: string): string {
     return `<span class="type-badge type-${type}">${type}</span>`;
 }
 
 function buildNodeEl(node: GameObjectNode): HTMLElement {
+    const selector = nodeSelector(node);
     const hidden = !node.visible;
     const hiddenClass = hidden ? ' node-hidden' : '';
     const detail = node.face ?? node.src ?? '';
-    const selector = nodeSelector(node);
-
-    const attrs =
-        `data-highlight-selector="${selector}" ` +
-        `data-highlight-type="${node.type}" ` +
-        `data-highlight-name="${node.name}"`;
 
     const label =
         `${typeBadge(node.type)}` +
         `<span class="node-name">${node.name}</span>` +
         (detail ? `<span class="node-detail">${detail}</span>` : '');
 
+    function setHighlightAttrs(el: HTMLElement) {
+        el.dataset.highlightSelector = selector;
+        el.dataset.highlightType = node.type;
+        el.dataset.highlightName = node.name;
+    }
+
     if (node.children && node.children.length > 0) {
         const details = document.createElement('details');
-        details.open = node.visible;
+        // Preserve user's open/closed choice; fall back to visible on first render
+        details.open = savedOpenState ? savedOpenState.has(selector) : node.visible;
         details.className = hiddenClass;
 
         const summary = document.createElement('summary');
         summary.innerHTML = label;
-        summary.setAttribute('data-highlight-selector', selector);
-        summary.setAttribute('data-highlight-type', node.type);
-        summary.setAttribute('data-highlight-name', node.name);
-        // Suppress the default <details> toggle so click goes to highlight
+        setHighlightAttrs(summary);
+        // Prevent the default toggle so our delegated click handler fires first
         summary.addEventListener('click', (e) => {
             e.preventDefault();
             details.open = !details.open;
         });
         details.appendChild(summary);
 
-        for (const child of node.children) {
-            details.appendChild(buildNodeEl(child));
-        }
+        for (const child of node.children) details.appendChild(buildNodeEl(child));
         return details;
     }
 
     const leaf = document.createElement('div');
     leaf.className = `tree-leaf${hiddenClass}`;
     leaf.innerHTML = label;
-    leaf.setAttribute('data-highlight-selector', selector);
-    leaf.setAttribute('data-highlight-type', node.type);
-    leaf.setAttribute('data-highlight-name', node.name);
+    setHighlightAttrs(leaf);
     return leaf;
 }
 
 function renderTree(nodes: GameObjectNode[]): void {
     const container = document.getElementById('scene-tree')!;
+
+    // Capture before wiping
+    savedOpenState = captureOpenState(container);
+
     container.innerHTML = '';
 
     if (nodes.length === 0) {
-        container.innerHTML = '<span style="color: #6c7086">No layers with content found.</span>';
+        container.innerHTML = '<span style="color:#6c7086">No layers with content found.</span>';
         return;
     }
 
-    for (const node of nodes) {
-        container.appendChild(buildNodeEl(node));
-    }
+    for (const node of nodes) container.appendChild(buildNodeEl(node));
 }
 
-// ── Highlight on click ────────────────────────────────────────────────────────
+// ── Inspector ─────────────────────────────────────────────────────────────────
 
-document.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-highlight-selector]');
-    if (!target) return;
+function renderDetails(details: ObjectDetails): void {
+    const empty = document.getElementById('inspector-empty')!;
+    const content = document.getElementById('inspector-content')!;
+    const header = document.getElementById('inspector-header')!;
+    const rows = document.getElementById('inspector-rows')!;
 
-    port.postMessage({
-        type: 'HIGHLIGHT_OBJECT',
-        selector: target.dataset.highlightSelector,
-        nodeType: target.dataset.highlightType,
-        name: target.dataset.highlightName,
-    });
-});
+    if (!details.found) {
+        empty.textContent = `Element not found: ${details.name}`;
+        empty.style.display = '';
+        content.style.display = 'none';
+        return;
+    }
+
+    empty.style.display = 'none';
+    content.style.display = '';
+    header.innerHTML =
+        `${typeBadge(details.nodeType as GameObjectType)} ` +
+        `<span class="inspector-name">${details.name}</span>`;
+
+    const field = (k: string, v: string | number) =>
+        `<div class="info-row"><span class="key">${k}</span><span class="value">${v}</span></div>`;
+
+    let html = '';
+    if (details.x !== undefined)     html += field('position', `${details.x}, ${details.y}  (game px)`);
+    if (details.width !== undefined)  html += field('size', `${details.width} × ${details.height}`);
+    if (details.zIndex)               html += field('z-index', details.zIndex);
+    if (details.opacity)              html += field('opacity', details.opacity);
+    if (details.tagName)              html += field('element', `&lt;${details.tagName}&gt;`);
+    if (details.src)                  html += field('src', `<span class="inspector-path">${details.src}</span>`);
+    rows.innerHTML = html;
+}
 
 // ── State rendering ───────────────────────────────────────────────────────────
 
@@ -138,12 +164,7 @@ function renderState(state: TyranoState | null): void {
     renderVars('sf-container', 'no-sf', variable.sf, 'sf');
 }
 
-function renderVars(
-    containerId: string,
-    emptyId: string,
-    vars: Record<string, unknown>,
-    prefix: string
-): void {
+function renderVars(containerId: string, emptyId: string, vars: Record<string, unknown>, prefix: string): void {
     const container = document.getElementById(containerId)!;
     const empty = document.getElementById(emptyId)!;
     const entries = Object.entries(vars);
@@ -159,13 +180,23 @@ function renderVars(
     for (const [key, value] of entries) {
         const row = document.createElement('div');
         row.className = 'info-row var-row';
-        row.innerHTML = `
-            <span class="key">${prefix}.${key}</span>
-            <span class="value">${JSON.stringify(value)}</span>
-        `;
+        row.innerHTML = `<span class="key">${prefix}.${key}</span><span class="value">${JSON.stringify(value)}</span>`;
         container.appendChild(row);
     }
 }
+
+// ── Event delegation for tree clicks ─────────────────────────────────────────
+
+document.addEventListener('click', (e) => {
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-highlight-selector]');
+    if (!target) return;
+    port.postMessage({
+        type: 'HIGHLIGHT_OBJECT',
+        selector: target.dataset.highlightSelector,
+        nodeType: target.dataset.highlightType,
+        name: target.dataset.highlightName,
+    });
+});
 
 // ── Messaging ─────────────────────────────────────────────────────────────────
 
@@ -176,6 +207,9 @@ function requestState(): void {
 port.onMessage.addListener((message) => {
     if (message.type === 'TYRANO_STATE') {
         renderState((message as { type: string; payload: TyranoState | null }).payload);
+    }
+    if (message.type === 'OBJECT_DETAILS') {
+        renderDetails((message as { type: string; payload: ObjectDetails }).payload);
     }
 });
 

@@ -184,6 +184,42 @@
                 opacity: 0.35;
             }
 
+            /* ── Inspector ── */
+
+            #inspector {
+                margin-top: 16px;
+                border-top: 1px solid #313244;
+                padding-top: 12px;
+            }
+
+            #inspector-empty {
+                color: #6c7086;
+                font-size: 12px;
+                padding: 4px 0;
+            }
+
+            .inspector-name {
+                font-weight: 600;
+                font-size: 13px;
+                color: #cdd6f4;
+                vertical-align: middle;
+            }
+
+            #inspector-header {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 8px;
+            }
+
+            .inspector-path {
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 11px;
+                color: #a6e3a1;
+                word-break: break-all;
+                white-space: normal;
+            }
+
             /* Type badges */
             .type-badge {
                 font-size: 9px;
@@ -257,6 +293,15 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+            <!-- Inspector -->
+            <div id="inspector">
+                <div class="section-title">Inspector</div>
+                <div id="inspector-empty">Click an item in the tree to inspect it.</div>
+                <div id="inspector-content" style="display:none">
+                    <div id="inspector-header"></div>
+                    <div id="inspector-rows"></div>
                 </div>
             </div>
         </div>

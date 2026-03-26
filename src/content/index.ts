@@ -1,5 +1,5 @@
 import browser from 'webextension-polyfill';
-import type { GameObjectNode, TyranoCharaDef, TyranoState } from '../types/tyrano';
+import type { GameObjectNode, ObjectDetails, TyranoCharaDef, TyranoState } from '../types/tyrano';
 
 // Firefox wraps the page window in an Xray sandbox that hides JS globals.
 // wrappedJSObject bypasses this and exposes the real page window.
@@ -192,6 +192,48 @@ function highlightElement(selector: string, type: string, name: string): void {
     }, 2000);
 }
 
+// ── Inspector ─────────────────────────────────────────────────────────────────
+
+function toPath(url: string): string {
+    try { return new URL(url).pathname; } catch { return url; }
+}
+
+function getElementDetails(selector: string, type: string, name: string): ObjectDetails {
+    const el = document.querySelector<HTMLElement>(selector);
+    const base: ObjectDetails = { nodeType: type, name, found: !!el };
+    if (!el) return base;
+
+    const tyranoBase = document.getElementById('tyrano_base');
+    const baseRect = tyranoBase?.getBoundingClientRect();
+    // TyranoScript stores the current canvas scale in kag.tmp.base_scale
+    const scale = pageWin.TYRANO?.kag?.tmp?.base_scale ?? 1;
+    const rect = el.getBoundingClientRect();
+
+    base.x = Math.round((rect.left - (baseRect?.left ?? 0)) / scale);
+    base.y = Math.round((rect.top - (baseRect?.top ?? 0)) / scale);
+    base.width = Math.round(rect.width / scale);
+    base.height = Math.round(rect.height / scale);
+
+    const cs = getComputedStyle(el);
+    const zi = el.style.zIndex || cs.zIndex;
+    if (zi && zi !== 'auto') base.zIndex = zi;
+    const op = el.style.opacity || cs.opacity;
+    if (op && op !== '1') base.opacity = op;
+    base.tagName = el.tagName.toLowerCase();
+
+    if (type === 'image' && el instanceof HTMLImageElement) {
+        base.src = toPath(el.src);
+    } else if (type === 'character') {
+        const img = el.querySelector<HTMLImageElement>('.chara_img');
+        if (img?.src) base.src = toPath(img.src);
+    } else if (type === 'background') {
+        const bg = el.style.backgroundImage.replace(/^url\(["']?(.*?)["']?\)$/, '$1');
+        base.src = toPath(bg);
+    }
+
+    return base;
+}
+
 // ── Messaging ─────────────────────────────────────────────────────────────────
 
 function sendState(): void {
@@ -215,5 +257,6 @@ browser.runtime.onMessage.addListener((message) => {
             name: string;
         };
         highlightElement(selector, nodeType, name);
+        return Promise.resolve(getElementDetails(selector, nodeType, name));
     }
 });

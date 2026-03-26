@@ -27,8 +27,15 @@ browser.runtime.onConnect.addListener((port) => {
         }
 
         if (message.type === 'HIGHLIGHT_OBJECT') {
-            // Forward highlight request directly to the content script
-            browser.tabs.sendMessage(tabId, message).catch(() => {});
+            browser.tabs
+                .sendMessage(tabId, message)
+                .then((details) => port.postMessage({ type: 'OBJECT_DETAILS', payload: details }))
+                .catch(() =>
+                    port.postMessage({
+                        type: 'OBJECT_DETAILS',
+                        payload: { found: false, name: message.name, nodeType: message.nodeType },
+                    })
+                );
         }
     });
 });

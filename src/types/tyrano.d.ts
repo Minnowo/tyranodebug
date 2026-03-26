@@ -45,6 +45,11 @@ export interface TyranoVariable {
 export interface TyranoKag {
     stat: TyranoStat;
     variable: TyranoVariable;
+    tmp: {
+        /** Current canvas scale factor applied by TyranoScript's fit/fix mode */
+        base_scale: number;
+        [key: string]: unknown;
+    };
     /** Jump to a scenario file and optional label */
     doJumpScenario(scenario: string, label?: string): void;
     /** Evaluate a TyranoScript expression string */
@@ -72,6 +77,24 @@ export interface GameObjectNode {
     /** Parent layer name — set on non-layer nodes so the panel can build a selector */
     layerName?: string;
     children?: GameObjectNode[];
+}
+
+// ── Inspector ─────────────────────────────────────────────────────────────────
+
+export interface ObjectDetails {
+    nodeType: string;
+    name: string;
+    found: boolean;
+    tagName?: string;
+    /** Game-space coordinates (corrected for TyranoScript canvas scaling) */
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    zIndex?: string;
+    opacity?: string;
+    /** Asset path for images, characters, and backgrounds */
+    src?: string;
 }
 
 // ── Top-level state ──────────────────────────────────────────────────────────
