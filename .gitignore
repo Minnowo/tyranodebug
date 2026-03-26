@@ -1,0 +1,6 @@
+game/
+
+node_modules/
+dist/
+web-ext-artifacts/
+*.js.map

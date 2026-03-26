@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>tyranodebug</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                width: 380px;
+                min-height: 200px;
+                font-family: 'Segoe UI', system-ui, sans-serif;
+                font-size: 13px;
+                background: #1e1e2e;
+                color: #cdd6f4;
+                padding: 12px;
+            }
+
+            header {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 12px;
+                border-bottom: 1px solid #313244;
+                padding-bottom: 8px;
+            }
+
+            header h1 {
+                font-size: 15px;
+                font-weight: 600;
+                color: #cba6f7;
+            }
+
+            #status-badge {
+                font-size: 11px;
+                padding: 2px 7px;
+                border-radius: 99px;
+                background: #313244;
+                color: #6c7086;
+            }
+
+            #status-badge.active {
+                background: #a6e3a1;
+                color: #1e1e2e;
+            }
+
+            .section {
+                margin-bottom: 10px;
+            }
+
+            .section-title {
+                font-size: 11px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #6c7086;
+                margin-bottom: 4px;
+            }
+
+            .info-row {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 3px 0;
+                border-bottom: 1px solid #181825;
+            }
+
+            .info-row .key {
+                color: #89b4fa;
+                flex-shrink: 0;
+            }
+
+            .info-row .value {
+                color: #cdd6f4;
+                text-align: right;
+                word-break: break-all;
+            }
+
+            .vars-container {
+                max-height: 150px;
+                overflow-y: auto;
+            }
+
+            #no-tyrano {
+                color: #6c7086;
+                text-align: center;
+                padding: 24px 0;
+            }
+
+            #refresh-btn {
+                width: 100%;
+                margin-top: 10px;
+                padding: 6px;
+                background: #313244;
+                color: #cdd6f4;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            #refresh-btn:hover {
+                background: #45475a;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>tyranodebug</h1>
+            <span id="status-badge">no game</span>
+        </header>
+
+        <div id="no-tyrano">
+            <p>No TyranoScript game detected on this tab.</p>
+        </div>
+
+        <div id="game-info" style="display: none">
+            <div class="section">
+                <div class="section-title">Scene</div>
+                <div class="info-row">
+                    <span class="key">scenario</span>
+                    <span class="value" id="current-scenario">—</span>
+                </div>
+                <div class="info-row">
+                    <span class="key">line</span>
+                    <span class="value" id="current-line">—</span>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Variables (f.*)</div>
+                <div id="vars-container" class="vars-container">
+                    <div class="info-row" id="no-vars">
+                        <span class="key">—</span>
+                        <span class="value">none set</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">Save variables (sf.*)</div>
+                <div id="sf-container" class="vars-container">
+                    <div class="info-row" id="no-sf">
+                        <span class="key">—</span>
+                        <span class="value">none set</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button id="refresh-btn">Refresh</button>
+    </body>
+</html>
