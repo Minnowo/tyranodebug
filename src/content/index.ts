@@ -6,7 +6,7 @@ import type { GameObjectNode, TyranoCharaDef, TyranoState } from '../types/tyran
 // Chrome doesn't have wrappedJSObject so we fall back to window directly.
 const pageWin = window.wrappedJSObject ?? window;
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function extractFilename(url: string): string {
     if (!url || url.startsWith('data:') || url.startsWith('blob:')) return '(inline)';
@@ -28,26 +28,21 @@ function buildSceneTree(charas: Record<string, TyranoCharaDef>): GameObjectNode[
     if (!tyranoBase) return [];
 
     const nodes: GameObjectNode[] = [];
-
-    // All foreground layers, in DOM order (bottom → top by z-index)
     const layerEls = Array.from(tyranoBase.querySelectorAll<HTMLElement>('.layer_fore'));
 
     for (const el of layerEls) {
         const classes = Array.from(el.classList);
-
-        // Class pattern: "{name}_fore" e.g. "base_fore", "0_fore", "message0_fore"
         const nameClass = classes.find((c) => c.endsWith('_fore') && c !== 'layer_fore');
         if (!nameClass) continue;
-        const layerName = nameClass.slice(0, -5); // strip "_fore"
+        const layerName = nameClass.slice(0, -5);
 
-        // Pure event-capture layers have no visual content
         if (layerName === 'layer_event_click') continue;
 
         const layerVisible = isElVisible(el);
         const zIndex = el.style.zIndex ? parseInt(el.style.zIndex, 10) : undefined;
         const children: GameObjectNode[] = [];
 
-        // ── Background image (CSS background-image, set by [bg] tag) ──
+        // Background image (CSS background-image, set by [bg] tag)
         const bgImg = el.style.backgroundImage;
         if (bgImg && bgImg !== 'none') {
             const src = bgImg.replace(/^url\(["']?(.*?)["']?\)$/, '$1');
@@ -56,45 +51,42 @@ function buildSceneTree(charas: Record<string, TyranoCharaDef>): GameObjectNode[
                 name: extractFilename(src),
                 visible: true,
                 src,
+                layerName,
             });
         }
 
-        // ── Characters ([chara_show] → .tyrano_chara.{name}) ──
+        // Characters (.tyrano_chara.{name})
         const charEls = Array.from(el.querySelectorAll<HTMLElement>('.tyrano_chara'));
         for (const charEl of charEls) {
             const charClasses = Array.from(charEl.classList);
             const charName = charClasses.find((c) => c !== 'tyrano_chara') ?? 'unknown';
-
             const imgEl = charEl.querySelector<HTMLImageElement>('.chara_img');
-            const charVisible =
-                isElVisible(charEl) && charEl.style.opacity !== '0';
-
-            // is_show from JS stat is the authoritative show/hide flag
             const charDef = charas[charName];
-            const isShown = charDef ? charDef.is_show === 'true' : charVisible;
+            const isShown = charDef ? charDef.is_show === 'true' : isElVisible(charEl);
 
             children.push({
                 type: 'character',
                 name: charName,
                 visible: isShown,
                 face: imgEl ? extractFilename(imgEl.src) : undefined,
+                layerName,
             });
         }
 
-        // ── Standalone images ([image] tag → bare <img> in layer) ──
+        // Standalone images (not inside .tyrano_chara)
         const allImgs = Array.from(el.querySelectorAll<HTMLImageElement>('img'));
-        const standaloneImgs = allImgs.filter((img) => !img.closest('.tyrano_chara'));
-        for (const img of standaloneImgs) {
+        for (const img of allImgs.filter((i) => !i.closest('.tyrano_chara'))) {
             if (!img.src) continue;
+            const name = extractFilename(img.src);
             children.push({
                 type: 'image',
-                name: extractFilename(img.src),
+                name,
                 visible: img.style.display !== 'none' && img.style.opacity !== '0',
-                src: extractFilename(img.src),
+                src: name,
+                layerName,
             });
         }
 
-        // Only emit layers that carry content or are visibly active
         if (children.length > 0 || layerVisible) {
             nodes.push({ type: 'layer', name: layerName, visible: layerVisible, zIndex, children });
         }
@@ -110,16 +102,10 @@ function getTyranoState(): TyranoState | null {
     if (!tyrano?.kag?.stat) return null;
     const { stat, variable } = tyrano.kag;
 
-    // Snapshot primitive fields from charas only — avoids serializing jQuery internals
     const charas: Record<string, TyranoCharaDef> = {};
     if (stat.charas) {
         for (const [name, def] of Object.entries(stat.charas)) {
-            charas[name] = {
-                name: def.name,
-                storage: def.storage,
-                is_show: def.is_show,
-                layer: def.layer,
-            };
+            charas[name] = { name: def.name, storage: def.storage, is_show: def.is_show, layer: def.layer };
         }
     }
 
@@ -135,12 +121,75 @@ function getTyranoState(): TyranoState | null {
             current_message_str: stat.current_message_str,
             charas,
         },
-        variable: {
-            sf: { ...variable.sf },
-            tf: { ...variable.tf },
-        },
+        variable: { sf: { ...variable.sf }, tf: { ...variable.tf } },
         scene: buildSceneTree(charas),
     };
+}
+
+// ── Highlight overlay ─────────────────────────────────────────────────────────
+
+const TYPE_COLORS: Record<string, string> = {
+    layer: '#89b4fa',
+    character: '#cba6f7',
+    image: '#a6e3a1',
+    background: '#fab387',
+};
+
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+
+function highlightElement(selector: string, type: string, name: string): void {
+    // Clear previous
+    document.getElementById('tyranodebug-highlight')?.remove();
+    if (highlightTimer) clearTimeout(highlightTimer);
+
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) return;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+
+    const color = TYPE_COLORS[type] ?? '#cdd6f4';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tyranodebug-highlight';
+    Object.assign(overlay.style, {
+        position: 'fixed',
+        top: `${rect.top}px`,
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        border: `2px solid ${color}`,
+        background: `${color}22`,
+        pointerEvents: 'none',
+        zIndex: '2147483647',
+        boxSizing: 'border-box',
+        transition: 'opacity 0.4s',
+        opacity: '1',
+    });
+
+    const label = document.createElement('div');
+    Object.assign(label.style, {
+        position: 'absolute',
+        top: '3px',
+        left: '3px',
+        background: color,
+        color: '#1e1e2e',
+        fontSize: '10px',
+        fontFamily: 'system-ui, sans-serif',
+        fontWeight: '700',
+        padding: '2px 7px',
+        borderRadius: '3px',
+        whiteSpace: 'nowrap',
+    });
+    label.textContent = `${type}: ${name}`;
+    overlay.appendChild(label);
+
+    document.body.appendChild(overlay);
+
+    highlightTimer = setTimeout(() => {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.remove(), 400);
+    }, 2000);
 }
 
 // ── Messaging ─────────────────────────────────────────────────────────────────
@@ -151,12 +200,20 @@ function sendState(): void {
     browser.runtime.sendMessage({ type: 'TYRANO_STATE', payload: state }).catch(() => {});
 }
 
-// Poll for state changes every second
 setInterval(sendState, 1000);
 
-// Respond to explicit requests forwarded from the background
 browser.runtime.onMessage.addListener((message) => {
     if (message.type === 'REQUEST_TYRANO_STATE') {
         return Promise.resolve({ payload: getTyranoState() });
+    }
+
+    if (message.type === 'HIGHLIGHT_OBJECT') {
+        const { selector, nodeType, name } = message as {
+            type: string;
+            selector: string;
+            nodeType: string;
+            name: string;
+        };
+        highlightElement(selector, nodeType, name);
     }
 });

@@ -69,6 +69,8 @@ export interface GameObjectNode {
     /** Current face/expression filename for characters */
     face?: string;
     zIndex?: number;
+    /** Parent layer name — set on non-layer nodes so the panel can build a selector */
+    layerName?: string;
     children?: GameObjectNode[];
 }
 

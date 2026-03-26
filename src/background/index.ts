@@ -16,7 +16,6 @@ browser.runtime.onConnect.addListener((port) => {
     devtoolsPorts.set(tabId, port);
     port.onDisconnect.addListener(() => devtoolsPorts.delete(tabId));
 
-    // Panel is requesting the current state immediately on open
     port.onMessage.addListener((message) => {
         if (message.type === 'REQUEST_TYRANO_STATE') {
             browser.tabs
@@ -25,6 +24,11 @@ browser.runtime.onConnect.addListener((port) => {
                     port.postMessage({ type: 'TYRANO_STATE', payload: response?.payload ?? null })
                 )
                 .catch(() => port.postMessage({ type: 'TYRANO_STATE', payload: null }));
+        }
+
+        if (message.type === 'HIGHLIGHT_OBJECT') {
+            // Forward highlight request directly to the content script
+            browser.tabs.sendMessage(tabId, message).catch(() => {});
         }
     });
 });
