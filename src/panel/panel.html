@@ -53,10 +53,13 @@
                 text-align: center;
             }
 
-            .grid {
+            /* ── Layout ── */
+
+            .panels {
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 gap: 16px;
+                align-items: start;
             }
 
             .section {
@@ -92,7 +95,7 @@
             }
 
             .vars-container {
-                max-height: 300px;
+                max-height: 260px;
                 overflow-y: auto;
             }
 
@@ -110,6 +113,94 @@
             #refresh-btn:hover {
                 background: #45475a;
             }
+
+            /* ── Scene tree ── */
+
+            .tree {
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 12px;
+                max-height: 400px;
+                overflow-y: auto;
+            }
+
+            .tree details {
+                padding-left: 14px;
+                border-left: 1px solid #313244;
+                margin-left: 5px;
+            }
+
+            .tree summary,
+            .tree-leaf {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                padding: 3px 2px;
+                cursor: default;
+                border-radius: 4px;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+
+            .tree summary {
+                cursor: pointer;
+                list-style: none;
+            }
+
+            .tree summary::-webkit-details-marker {
+                display: none;
+            }
+
+            .tree summary::before {
+                content: '▶';
+                font-size: 8px;
+                color: #6c7086;
+                flex-shrink: 0;
+                transition: transform 0.1s;
+                display: inline-block;
+            }
+
+            .tree details[open] > summary::before {
+                transform: rotate(90deg);
+            }
+
+            .tree summary:hover,
+            .tree-leaf:hover {
+                background: #313244;
+            }
+
+            .node-name {
+                color: #cdd6f4;
+                font-weight: 500;
+            }
+
+            .node-detail {
+                color: #6c7086;
+                font-size: 11px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .node-hidden .node-name,
+            .node-hidden .node-detail {
+                opacity: 0.35;
+            }
+
+            /* Type badges */
+            .type-badge {
+                font-size: 9px;
+                font-family: 'Segoe UI', system-ui, sans-serif;
+                padding: 1px 5px;
+                border-radius: 3px;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                font-weight: 600;
+                flex-shrink: 0;
+            }
+
+            .type-layer     { background: #1a2a40; color: #89b4fa; }
+            .type-character { background: #2a1a40; color: #cba6f7; }
+            .type-image     { background: #1a302a; color: #a6e3a1; }
+            .type-background { background: #302a1a; color: #fab387; }
         </style>
     </head>
     <body>
@@ -125,7 +216,6 @@
 
         <div id="game-info" style="display: none">
             <div class="section">
-                <div class="section-title">Scene</div>
                 <div class="info-row">
                     <span class="key">scenario</span>
                     <span class="value" id="current-scenario">—</span>
@@ -136,23 +226,36 @@
                 </div>
             </div>
 
-            <div class="grid">
-                <div class="section">
-                    <div class="section-title">Variables (f.*)</div>
-                    <div id="vars-container" class="vars-container">
-                        <div class="info-row" id="no-vars">
-                            <span class="key">—</span>
-                            <span class="value">none set</span>
+            <div class="panels">
+                <!-- Left: scene tree + variables -->
+                <div>
+                    <div class="section">
+                        <div class="section-title">Scene objects</div>
+                        <div id="scene-tree" class="tree">
+                            <span style="color: #6c7086">—</span>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Variables (f.*)</div>
+                        <div id="vars-container" class="vars-container">
+                            <div class="info-row" id="no-vars">
+                                <span class="key">—</span>
+                                <span class="value">none set</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="section">
-                    <div class="section-title">Save variables (sf.*)</div>
-                    <div id="sf-container" class="vars-container">
-                        <div class="info-row" id="no-sf">
-                            <span class="key">—</span>
-                            <span class="value">none set</span>
+                <!-- Right: save variables -->
+                <div>
+                    <div class="section">
+                        <div class="section-title">Save variables (sf.*)</div>
+                        <div id="sf-container" class="vars-container">
+                            <div class="info-row" id="no-sf">
+                                <span class="key">—</span>
+                                <span class="value">none set</span>
+                            </div>
                         </div>
                     </div>
                 </div>

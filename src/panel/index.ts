@@ -1,8 +1,62 @@
 import browser from 'webextension-polyfill';
-import type { TyranoState } from '../types/tyrano';
+import type { GameObjectNode, GameObjectType, TyranoState } from '../types/tyrano';
 
 const tabId = browser.devtools.inspectedWindow.tabId;
 const port = browser.runtime.connect({ name: `devtools:${tabId}` });
+
+// ── Rendering helpers ─────────────────────────────────────────────────────────
+
+function typeBadge(type: GameObjectType): string {
+    return `<span class="type-badge type-${type}">${type}</span>`;
+}
+
+function buildNodeEl(node: GameObjectNode): HTMLElement {
+    const hidden = !node.visible;
+    const hiddenClass = hidden ? ' node-hidden' : '';
+    const detail = node.face ?? node.src ?? '';
+
+    if (node.children && node.children.length > 0) {
+        const details = document.createElement('details');
+        details.open = node.visible;
+        details.className = hiddenClass;
+
+        const summary = document.createElement('summary');
+        summary.innerHTML =
+            `${typeBadge(node.type)}` +
+            `<span class="node-name">${node.name}</span>` +
+            (detail ? `<span class="node-detail">${detail}</span>` : '');
+        details.appendChild(summary);
+
+        for (const child of node.children) {
+            details.appendChild(buildNodeEl(child));
+        }
+        return details;
+    }
+
+    const leaf = document.createElement('div');
+    leaf.className = `tree-leaf${hiddenClass}`;
+    leaf.innerHTML =
+        `${typeBadge(node.type)}` +
+        `<span class="node-name">${node.name}</span>` +
+        (detail ? `<span class="node-detail">${detail}</span>` : '');
+    return leaf;
+}
+
+function renderTree(nodes: GameObjectNode[]): void {
+    const container = document.getElementById('scene-tree')!;
+    container.innerHTML = '';
+
+    if (nodes.length === 0) {
+        container.innerHTML = '<span style="color: #6c7086">No layers with content found.</span>';
+        return;
+    }
+
+    for (const node of nodes) {
+        container.appendChild(buildNodeEl(node));
+    }
+}
+
+// ── State rendering ───────────────────────────────────────────────────────────
 
 function renderState(state: TyranoState | null): void {
     const noTyrano = document.getElementById('no-tyrano')!;
@@ -17,7 +71,7 @@ function renderState(state: TyranoState | null): void {
         return;
     }
 
-    const { stat, variable } = state;
+    const { stat, variable, scene } = state;
     const isActive = !stat.is_stop && !stat.is_wait;
 
     noTyrano.style.display = 'none';
@@ -28,11 +82,17 @@ function renderState(state: TyranoState | null): void {
     document.getElementById('current-scenario')!.textContent = stat.current_scenario || '—';
     document.getElementById('current-line')!.textContent = String(stat.current_line ?? '—');
 
+    renderTree(scene);
     renderVars('vars-container', 'no-vars', stat.f, 'f');
     renderVars('sf-container', 'no-sf', variable.sf, 'sf');
 }
 
-function renderVars(containerId: string, emptyId: string, vars: Record<string, unknown>, prefix: string): void {
+function renderVars(
+    containerId: string,
+    emptyId: string,
+    vars: Record<string, unknown>,
+    prefix: string
+): void {
     const container = document.getElementById(containerId)!;
     const empty = document.getElementById(emptyId)!;
     const entries = Object.entries(vars);
@@ -56,11 +116,12 @@ function renderVars(containerId: string, emptyId: string, vars: Record<string, u
     }
 }
 
+// ── Messaging ─────────────────────────────────────────────────────────────────
+
 function requestState(): void {
     port.postMessage({ type: 'REQUEST_TYRANO_STATE' });
 }
 
-// Receive state pushes (both on-demand responses and periodic updates)
 port.onMessage.addListener((message) => {
     if (message.type === 'TYRANO_STATE') {
         renderState((message as { type: string; payload: TyranoState | null }).payload);

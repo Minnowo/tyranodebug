@@ -14,7 +14,8 @@ module.exports = (env = {}, argv = {}) => {
     entry: {
       background: path.resolve(__dirname, 'src/background/index.ts'),
       content: path.resolve(__dirname, 'src/content/index.ts'),
-      popup: path.resolve(__dirname, 'src/popup/index.ts'),
+      devtools: path.resolve(__dirname, 'src/devtools/devtools.ts'),
+      panel: path.resolve(__dirname, 'src/panel/index.ts'),
     },
     output: {
       path: outDir,
@@ -35,9 +36,14 @@ module.exports = (env = {}, argv = {}) => {
     },
     plugins: [
       new HtmlWebpackPlugin({
-        template: path.resolve(__dirname, 'src/popup/popup.html'),
-        filename: 'popup.html',
-        chunks: ['popup'],
+        template: path.resolve(__dirname, 'src/devtools/devtools.html'),
+        filename: 'devtools.html',
+        chunks: ['devtools'],
+      }),
+      new HtmlWebpackPlugin({
+        template: path.resolve(__dirname, 'src/panel/panel.html'),
+        filename: 'panel.html',
+        chunks: ['panel'],
       }),
       new CopyWebpackPlugin({
         patterns: [

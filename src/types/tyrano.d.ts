@@ -20,6 +20,19 @@ export interface TyranoStat {
     is_auto: boolean;
     /** The current message text being displayed */
     current_message_str: string;
+    /** Character definitions keyed by character name */
+    charas: Record<string, TyranoCharaDef>;
+}
+
+export interface TyranoCharaDef {
+    /** Character identifier */
+    name: string;
+    /** Current face image filename */
+    storage: string;
+    /** Whether the character is currently shown ("true" | "false") */
+    is_show: string;
+    /** Layer name the character is placed on */
+    layer: string;
 }
 
 export interface TyranoVariable {
@@ -42,9 +55,29 @@ export interface TyranoNamespace {
     kag: TyranoKag;
 }
 
+// ── Scene tree ──────────────────────────────────────────────────────────────
+
+export type GameObjectType = 'layer' | 'character' | 'image' | 'background';
+
+export interface GameObjectNode {
+    type: GameObjectType;
+    /** Layer name ("base", "0", "message0") or asset filename */
+    name: string;
+    visible: boolean;
+    /** Filename of the asset displayed (image src or bg url) */
+    src?: string;
+    /** Current face/expression filename for characters */
+    face?: string;
+    zIndex?: number;
+    children?: GameObjectNode[];
+}
+
+// ── Top-level state ──────────────────────────────────────────────────────────
+
 export interface TyranoState {
     stat: TyranoStat;
     variable: TyranoVariable;
+    scene: GameObjectNode[];
 }
 
 declare global {
