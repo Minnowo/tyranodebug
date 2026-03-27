@@ -3,6 +3,15 @@
  * The `TYRANO` object is injected into the page by TyranoScript games.
  */
 
+export interface CallFrame {
+    /** current_order_index at the time of the [call] — return address */
+    index: number;
+    /** Scenario file to return to */
+    storage: string;
+    /** Parameters of the [call] tag that created this frame */
+    caller?: Record<string, unknown>;
+}
+
 export interface TyranoStat {
     /** User-defined game variables (f.*) */
     f: Record<string, unknown>;
@@ -22,6 +31,14 @@ export interface TyranoStat {
     current_message_str: string;
     /** Character definitions keyed by character name */
     charas: Record<string, TyranoCharaDef>;
+    /** Call/macro stacks */
+    stack: {
+        call: CallFrame[];
+        macro: Array<{ index: number; storage: string; pm: Record<string, unknown> }>;
+        if: unknown[];
+    };
+    /** True when [s] or stronglyStop() has halted the engine */
+    is_strong_stop: boolean;
 }
 
 export interface TyranoCharaDef {
@@ -42,9 +59,19 @@ export interface TyranoVariable {
     tf: Record<string, unknown>;
 }
 
+export interface TyranoFtag {
+    nextOrder(): void;
+    nextOrderWithIndex(index: number, scenarioFile?: string): void;
+    /** All parsed tags for the currently loaded scenario */
+    array_tag: Array<{ name: string; line?: number; pm: Record<string, unknown> }>;
+    /** Index of the last-executed tag (next tag is at index + 1) */
+    current_order_index: number;
+}
+
 export interface TyranoKag {
     stat: TyranoStat;
     variable: TyranoVariable;
+    ftag: TyranoFtag;
     tmp: {
         /** Current canvas scale factor applied by TyranoScript's fit/fix mode */
         base_scale: number;
@@ -54,6 +81,8 @@ export interface TyranoKag {
     doJumpScenario(scenario: string, label?: string): void;
     /** Evaluate a TyranoScript expression string */
     embScript(script: string): unknown;
+    stronglyStop(): void;
+    cancelStrongStop(): void;
 }
 
 export interface TyranoNamespace {
@@ -97,12 +126,28 @@ export interface ObjectDetails {
     src?: string;
 }
 
+// ── Execution state ──────────────────────────────────────────────────────────
+
+export interface CurrentTag {
+    name: string;
+    line?: number;
+    pm: Record<string, unknown>;
+}
+
+export interface ExecutionState {
+    isStepping: boolean;
+    callStack: CallFrame[];
+    currentTag: CurrentTag | null;
+    backlog: string[];
+}
+
 // ── Top-level state ──────────────────────────────────────────────────────────
 
 export interface TyranoState {
     stat: TyranoStat;
     variable: TyranoVariable;
     scene: GameObjectNode[];
+    execution: ExecutionState;
 }
 
 declare global {

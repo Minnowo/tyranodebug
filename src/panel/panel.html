@@ -47,6 +47,11 @@
                 color: #1e1e2e;
             }
 
+            #status-badge.stepping {
+                background: #f9e2af;
+                color: #1e1e2e;
+            }
+
             #no-tyrano {
                 color: #6c7086;
                 padding: 32px 0;
@@ -57,7 +62,7 @@
 
             .panels {
                 display: grid;
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: 1fr 1fr 1fr;
                 gap: 16px;
                 align-items: start;
             }
@@ -236,6 +241,97 @@
             .type-character { background: #2a1a40; color: #cba6f7; }
             .type-image     { background: #1a302a; color: #a6e3a1; }
             .type-background { background: #302a1a; color: #fab387; }
+
+            /* ── Execution controls ── */
+
+            #exec-controls {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 8px;
+                flex-wrap: wrap;
+            }
+
+            .exec-btn {
+                padding: 4px 12px;
+                background: #313244;
+                color: #cdd6f4;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            .exec-btn:hover { background: #45475a; }
+            .exec-btn:disabled { opacity: 0.4; cursor: default; }
+
+            #exec-status {
+                font-size: 11px;
+                color: #6c7086;
+                margin-left: 4px;
+            }
+
+            #exec-status.stepping { color: #f9e2af; }
+
+            /* ── Call stack ── */
+
+            .stack-frame {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                padding: 3px 4px;
+                border-bottom: 1px solid #181825;
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 11px;
+                cursor: pointer;
+                border-radius: 3px;
+            }
+
+            .stack-frame:hover { background: #313244; }
+
+            .stack-frame .frame-scenario { color: #a6e3a1; }
+            .stack-frame .frame-index    { color: #6c7086; }
+            .stack-frame .frame-drop     {
+                margin-left: auto;
+                font-size: 10px;
+                color: #89b4fa;
+                cursor: pointer;
+                display: none;
+            }
+            .stack-frame:hover .frame-drop { display: inline; }
+
+            /* ── Current tag ── */
+
+            #current-tag-box {
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 11px;
+                background: #181825;
+                border-radius: 5px;
+                padding: 6px 8px;
+                color: #cba6f7;
+                word-break: break-all;
+                white-space: pre-wrap;
+                max-height: 80px;
+                overflow-y: auto;
+            }
+
+            /* ── Text log ── */
+
+            .log-entry {
+                padding: 4px 0;
+                border-bottom: 1px solid #181825;
+                font-size: 11px;
+                color: #cdd6f4;
+                line-height: 1.5;
+            }
+
+            .log-entry:last-child { border-bottom: none; }
+
+            #text-log {
+                max-height: 200px;
+                overflow-y: auto;
+            }
         </style>
     </head>
     <body>
@@ -261,8 +357,20 @@
                 </div>
             </div>
 
+            <!-- Execution controls -->
+            <div class="section">
+                <div class="section-title">Execution</div>
+                <div id="exec-controls">
+                    <button class="exec-btn" id="btn-pause">Pause</button>
+                    <button class="exec-btn" id="btn-step">Step</button>
+                    <button class="exec-btn" id="btn-resume">Resume</button>
+                    <span id="exec-status">running</span>
+                </div>
+                <div id="current-tag-box" style="display:none"></div>
+            </div>
+
             <div class="panels">
-                <!-- Left: scene tree + variables -->
+                <!-- Left: scene tree -->
                 <div>
                     <div class="section">
                         <div class="section-title">Scene objects</div>
@@ -270,7 +378,10 @@
                             <span style="color: #6c7086">—</span>
                         </div>
                     </div>
+                </div>
 
+                <!-- Middle: variables -->
+                <div>
                     <div class="section">
                         <div class="section-title">Variables (f.*)</div>
                         <div id="vars-container" class="vars-container">
@@ -280,10 +391,7 @@
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Right: save variables -->
-                <div>
                     <div class="section">
                         <div class="section-title">Save variables (sf.*)</div>
                         <div id="sf-container" class="vars-container">
@@ -294,7 +402,25 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Right: call stack + text log -->
+                <div>
+                    <div class="section">
+                        <div class="section-title">Call stack</div>
+                        <div id="call-stack">
+                            <span style="color:#6c7086">—</span>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Text log</div>
+                        <div id="text-log">
+                            <span style="color:#6c7086">—</span>
+                        </div>
+                    </div>
+                </div>
             </div>
+
             <!-- Inspector -->
             <div id="inspector">
                 <div class="section-title">Inspector</div>

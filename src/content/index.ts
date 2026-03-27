@@ -1,10 +1,21 @@
 import browser from 'webextension-polyfill';
-import type { GameObjectNode, ObjectDetails, TyranoCharaDef, TyranoState } from '../types/tyrano';
+import type { CallFrame, CurrentTag, ExecutionState, GameObjectNode, ObjectDetails, TyranoCharaDef, TyranoState } from '../types/tyrano';
 
 // Firefox wraps the page window in an Xray sandbox that hides JS globals.
 // wrappedJSObject bypasses this and exposes the real page window.
 // Chrome doesn't have wrappedJSObject so we fall back to window directly.
 const pageWin = window.wrappedJSObject ?? window;
+
+// ── Inject debug script into page context ─────────────────────────────────────
+
+(function injectDebugScript() {
+    if (document.getElementById('tyranodebug-injected')) return;
+    const s = document.createElement('script');
+    s.id = 'tyranodebug-injected';
+    s.src = browser.runtime.getURL('injected.js');
+    (document.head || document.documentElement).appendChild(s);
+    s.remove(); // cleanup DOM after injection
+})();
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -95,6 +106,65 @@ function buildSceneTree(charas: Record<string, TyranoCharaDef>): GameObjectNode[
     return nodes;
 }
 
+// ── Execution state snapshot ──────────────────────────────────────────────────
+
+function getExecutionState(): ExecutionState {
+    const kag = pageWin.TYRANO?.kag;
+    const isStepping: boolean = !!(pageWin as any).__tyranodebug_stepping;
+
+    if (!kag) {
+        return { isStepping: false, callStack: [], currentTag: null, backlog: [] };
+    }
+
+    // Call stack — use a for loop; .map() on page-context arrays is blocked by Firefox Xray
+    const rawStack = kag.stat?.stack?.call;
+    const callStack: CallFrame[] = [];
+    if (rawStack) {
+        for (let i = 0; i < rawStack.length; i++) {
+            const f = rawStack[i];
+            callStack.push({
+                index: Number(f.index),
+                storage: String(f.storage ?? ''),
+                caller: f.caller
+                    ? { storage: String(f.caller.storage ?? ''), target: String(f.caller.target ?? '') }
+                    : undefined,
+            });
+        }
+    }
+
+    // Current tag (the one about to be executed next)
+    let currentTag: CurrentTag | null = null;
+    const ftag = kag.ftag;
+    if (ftag?.array_tag) {
+        const nextIdx = (ftag.current_order_index ?? -1) + 1;
+        const tag = ftag.array_tag[nextIdx];
+        if (tag) {
+            // Copy pm with a for-in loop instead of spread (Xray-safe)
+            const pm: Record<string, unknown> = {};
+            if (tag.pm) {
+                for (const key in tag.pm) {
+                    const val = tag.pm[key];
+                    pm[key] = (typeof val === 'object' && val !== null) ? String(val) : val;
+                }
+            }
+            currentTag = { name: String(tag.name ?? ''), line: tag.line != null ? Number(tag.line) : undefined, pm };
+        }
+    }
+
+    // Backlog — last 20 entries, strip HTML; avoid .slice()/.map()/.filter() on page arrays
+    const rawBacklog = (kag.variable?.tf?.['system'] as any)?.backlog;
+    const backlog: string[] = [];
+    if (rawBacklog) {
+        const start = Math.max(0, rawBacklog.length - 20);
+        for (let i = start; i < rawBacklog.length; i++) {
+            const text = String(rawBacklog[i]).replace(/<[^>]+>/g, '').trim();
+            if (text) backlog.push(text);
+        }
+    }
+
+    return { isStepping, callStack, currentTag, backlog };
+}
+
 // ── State snapshot ────────────────────────────────────────────────────────────
 
 function getTyranoState(): TyranoState | null {
@@ -120,9 +190,12 @@ function getTyranoState(): TyranoState | null {
             is_auto: stat.is_auto,
             current_message_str: stat.current_message_str,
             charas,
+            stack: { call: [], macro: [], if: [] }, // not serialized into state; use execution.callStack
+            is_strong_stop: stat.is_strong_stop,
         },
         variable: { sf: { ...variable.sf }, tf: { ...variable.tf } },
         scene: buildSceneTree(charas),
+        execution: getExecutionState(),
     };
 }
 
@@ -234,6 +307,12 @@ function getElementDetails(selector: string, type: string, name: string): Object
     return base;
 }
 
+// ── Debug command forwarding ──────────────────────────────────────────────────
+
+function sendDebugCommand(data: Record<string, unknown>): void {
+    window.postMessage({ source: '__tyranodebug_cmd', ...data }, '*');
+}
+
 // ── Messaging ─────────────────────────────────────────────────────────────────
 
 function sendState(): void {
@@ -243,6 +322,14 @@ function sendState(): void {
 }
 
 setInterval(sendState, 1000);
+
+// When the injected script signals a pause, push an immediate state update
+window.addEventListener('message', (e: MessageEvent) => {
+    if (e.source !== window || e.data?.source !== '__tyranodebug') return;
+    if (e.data.type === 'STEP_PAUSED') {
+        sendState();
+    }
+});
 
 browser.runtime.onMessage.addListener((message) => {
     if (message.type === 'REQUEST_TYRANO_STATE') {
@@ -258,5 +345,15 @@ browser.runtime.onMessage.addListener((message) => {
         };
         highlightElement(selector, nodeType, name);
         return Promise.resolve(getElementDetails(selector, nodeType, name));
+    }
+
+    if (message.type === 'DEBUG_COMMAND') {
+        const { command, frameIndex } = message as {
+            type: string;
+            command: string;
+            frameIndex?: number;
+        };
+        sendDebugCommand({ type: command, frameIndex });
+        return Promise.resolve({ ok: true });
     }
 });

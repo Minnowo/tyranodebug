@@ -37,6 +37,10 @@ browser.runtime.onConnect.addListener((port) => {
                     })
                 );
         }
+
+        if (message.type === 'DEBUG_COMMAND') {
+            browser.tabs.sendMessage(tabId, message).catch(() => {});
+        }
     });
 });
 

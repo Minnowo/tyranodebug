@@ -16,6 +16,7 @@ module.exports = (env = {}, argv = {}) => {
       content: path.resolve(__dirname, 'src/content/index.ts'),
       devtools: path.resolve(__dirname, 'src/devtools/devtools.ts'),
       panel: path.resolve(__dirname, 'src/panel/index.ts'),
+      injected: path.resolve(__dirname, 'src/injected/debug.ts'),
     },
     output: {
       path: outDir,

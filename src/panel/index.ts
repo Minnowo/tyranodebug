@@ -1,5 +1,5 @@
 import browser from 'webextension-polyfill';
-import type { GameObjectNode, GameObjectType, ObjectDetails, TyranoState } from '../types/tyrano';
+import type { CallFrame, ExecutionState, GameObjectNode, GameObjectType, ObjectDetails, TyranoState } from '../types/tyrano';
 
 const tabId = browser.devtools.inspectedWindow.tabId;
 const port = browser.runtime.connect({ name: `devtools:${tabId}` });
@@ -133,6 +133,82 @@ function renderDetails(details: ObjectDetails): void {
     rows.innerHTML = html;
 }
 
+// ── Execution UI ──────────────────────────────────────────────────────────────
+
+function sendDebugCommand(command: string, extra?: Record<string, unknown>): void {
+    port.postMessage({ type: 'DEBUG_COMMAND', command, ...extra });
+}
+
+function renderExecution(exec: ExecutionState): void {
+    const statusBadge = document.getElementById('status-badge')!;
+    const execStatus = document.getElementById('exec-status')!;
+    const tagBox = document.getElementById('current-tag-box')!;
+    const callStackEl = document.getElementById('call-stack')!;
+    const textLogEl = document.getElementById('text-log')!;
+    const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
+    const btnStep = document.getElementById('btn-step') as HTMLButtonElement;
+    const btnResume = document.getElementById('btn-resume') as HTMLButtonElement;
+
+    const isStepping = exec.isStepping;
+
+    // Badge
+    if (isStepping) {
+        statusBadge.classList.add('stepping');
+    } else {
+        statusBadge.classList.remove('stepping');
+    }
+
+    // Status text + button states
+    execStatus.textContent = isStepping ? 'paused' : 'running';
+    execStatus.className = isStepping ? 'stepping' : '';
+    btnPause.disabled = isStepping;
+    btnStep.disabled = !isStepping;
+    btnResume.disabled = !isStepping;
+
+    // Current tag
+    if (exec.currentTag && isStepping) {
+        const { name, line, pm } = exec.currentTag;
+        const pmStr = Object.entries(pm)
+            .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+            .join(' ');
+        tagBox.textContent = `[${name}${pmStr ? ' ' + pmStr : ''}]${line !== undefined ? `  (line ${line})` : ''}`;
+        tagBox.style.display = '';
+    } else {
+        tagBox.style.display = 'none';
+    }
+
+    // Call stack (most recent frame = current scenario at top, then callers below)
+    callStackEl.innerHTML = '';
+    if (exec.callStack.length === 0) {
+        callStackEl.innerHTML = '<span style="color:#6c7086">—</span>';
+    } else {
+        // Show current position (not in the stack) + frames in reverse order
+        for (let i = exec.callStack.length - 1; i >= 0; i--) {
+            const frame = exec.callStack[i];
+            const div = document.createElement('div');
+            div.className = 'stack-frame';
+            div.innerHTML =
+                `<span class="frame-scenario">${frame.storage}</span>` +
+                `<span class="frame-index">:${frame.index}</span>` +
+                `<span class="frame-drop" data-frame-index="${i}">drop here</span>`;
+            callStackEl.appendChild(div);
+        }
+    }
+
+    // Text log
+    textLogEl.innerHTML = '';
+    if (exec.backlog.length === 0) {
+        textLogEl.innerHTML = '<span style="color:#6c7086">—</span>';
+    } else {
+        for (const entry of [...exec.backlog].reverse()) {
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.textContent = entry;
+            textLogEl.appendChild(div);
+        }
+    }
+}
+
 // ── State rendering ───────────────────────────────────────────────────────────
 
 function renderState(state: TyranoState | null): void {
@@ -144,17 +220,25 @@ function renderState(state: TyranoState | null): void {
         noTyrano.style.display = '';
         gameInfo.style.display = 'none';
         badge.textContent = 'no game';
-        badge.classList.remove('active');
+        badge.classList.remove('active', 'stepping');
         return;
     }
 
-    const { stat, variable, scene } = state;
+    const { stat, variable, scene, execution } = state;
     const isActive = !stat.is_stop && !stat.is_wait;
 
     noTyrano.style.display = 'none';
     gameInfo.style.display = '';
-    badge.textContent = stat.is_skip ? 'skipping' : stat.is_auto ? 'auto' : isActive ? 'active' : 'idle';
-    badge.classList.toggle('active', isActive);
+
+    if (!execution.isStepping) {
+        badge.textContent = stat.is_skip ? 'skipping' : stat.is_auto ? 'auto' : isActive ? 'active' : 'idle';
+        badge.classList.toggle('active', isActive);
+        badge.classList.remove('stepping');
+    } else {
+        badge.textContent = 'paused';
+        badge.classList.remove('active');
+        badge.classList.add('stepping');
+    }
 
     document.getElementById('current-scenario')!.textContent = stat.current_scenario || '—';
     document.getElementById('current-line')!.textContent = String(stat.current_line ?? '—');
@@ -162,6 +246,7 @@ function renderState(state: TyranoState | null): void {
     renderTree(scene);
     renderVars('vars-container', 'no-vars', stat.f, 'f');
     renderVars('sf-container', 'no-sf', variable.sf, 'sf');
+    renderExecution(execution);
 }
 
 function renderVars(containerId: string, emptyId: string, vars: Record<string, unknown>, prefix: string): void {
@@ -188,6 +273,16 @@ function renderVars(containerId: string, emptyId: string, vars: Record<string, u
 // ── Event delegation for tree clicks ─────────────────────────────────────────
 
 document.addEventListener('click', (e) => {
+    // Drop-frame button in call stack
+    const dropBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-frame-index]');
+    if (dropBtn) {
+        e.stopPropagation();
+        const idx = parseInt(dropBtn.dataset.frameIndex!, 10);
+        sendDebugCommand('DROP_FRAME', { frameIndex: idx });
+        return;
+    }
+
+    // Scene tree highlight
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-highlight-selector]');
     if (!target) return;
     port.postMessage({
@@ -196,6 +291,14 @@ document.addEventListener('click', (e) => {
         nodeType: target.dataset.highlightType,
         name: target.dataset.highlightName,
     });
+});
+
+// ── Execution control buttons ─────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btn-pause')!.addEventListener('click', () => sendDebugCommand('PAUSE'));
+    document.getElementById('btn-step')!.addEventListener('click', () => sendDebugCommand('STEP'));
+    document.getElementById('btn-resume')!.addEventListener('click', () => sendDebugCommand('RESUME'));
 });
 
 // ── Messaging ─────────────────────────────────────────────────────────────────
