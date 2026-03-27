@@ -41,6 +41,13 @@ browser.runtime.onConnect.addListener((port) => {
         if (message.type === 'DEBUG_COMMAND') {
             browser.tabs.sendMessage(tabId, message).catch(() => {});
         }
+
+        if (message.type === 'REQUEST_SCRIPT') {
+            browser.tabs
+                .sendMessage(tabId, message)
+                .then((result) => port.postMessage({ type: 'SCRIPT_CONTENT', payload: result }))
+                .catch(() => port.postMessage({ type: 'SCRIPT_CONTENT', payload: { filename: message.filename, text: null } }));
+        }
     });
 });
 

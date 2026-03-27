@@ -133,6 +133,107 @@ function renderDetails(details: ObjectDetails): void {
     rows.innerHTML = html;
 }
 
+// ── Script viewer ────────────────────────────────────────────────────────────
+
+let loadedScriptFilename: string | null = null;
+let loadedScriptLines: string[] = [];
+let pendingScenario: string | null = null;   // scenario requested but not yet loaded
+let currentScriptLine: number | null = null;
+// Track the last line we actually scrolled to — only scroll when line changes
+let lastAutoScrolledLine: number | null = null;
+
+function classifyKsLine(text: string): string {
+    const t = text.trimStart();
+    if (t.startsWith(';')) return 'ks-comment';
+    if (t.startsWith('*')) return 'ks-label';
+    if (t.startsWith('[') || t.includes('[')) return 'ks-tag';
+    return '';
+}
+
+function renderScriptLines(): void {
+    const container = document.getElementById('script-lines')!;
+    const emptyEl = document.getElementById('script-lines-empty')!;
+
+    if (loadedScriptLines.length === 0) {
+        emptyEl.style.display = '';
+        return;
+    }
+    emptyEl.style.display = 'none';
+
+    // Full re-render (only called when script file changes)
+    container.querySelectorAll('.script-line').forEach((el) => el.remove());
+
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < loadedScriptLines.length; i++) {
+        const lineNum = i + 1;
+        const text = loadedScriptLines[i];
+
+        const div = document.createElement('div');
+        div.className = 'script-line';
+        div.dataset.line = String(lineNum);
+
+        const numSpan = document.createElement('span');
+        numSpan.className = 'script-line-num';
+        numSpan.textContent = String(lineNum);
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'script-line-text ' + classifyKsLine(text);
+        textSpan.textContent = text;
+
+        div.appendChild(numSpan);
+        div.appendChild(textSpan);
+        frag.appendChild(div);
+    }
+    container.appendChild(frag);
+
+    // Apply current line highlight after building DOM
+    updateScriptHighlight(currentScriptLine);
+}
+
+function updateScriptHighlight(line: number | null): void {
+    currentScriptLine = line;
+    const container = document.getElementById('script-lines')!;
+
+    container.querySelectorAll<HTMLElement>('.script-line.current').forEach((el) => {
+        el.classList.remove('current');
+    });
+
+    if (line == null) return;
+
+    const lineEl = container.querySelector<HTMLElement>(`.script-line[data-line="${line}"]`);
+    if (!lineEl) return;
+    lineEl.classList.add('current');
+
+    // Auto-scroll only when the line actually changes — don't fight manual scrolling
+    if (line !== lastAutoScrolledLine) {
+        lastAutoScrolledLine = line;
+        lineEl.scrollIntoView({ block: 'nearest' });
+    }
+}
+
+function syncScriptViewer(scenario: string, line: number | null): void {
+    document.getElementById('script-filename')!.textContent = scenario;
+
+    if (scenario !== loadedScriptFilename) {
+        // New scenario — request the file from the content script
+        if (scenario !== pendingScenario) {
+            pendingScenario = scenario;
+            loadedScriptFilename = null;
+            loadedScriptLines = [];
+            // Clear stale lines
+            document.getElementById('script-lines')!
+                .querySelectorAll('.script-line').forEach((el) => el.remove());
+            document.getElementById('script-lines-empty')!.style.display = '';
+            port.postMessage({ type: 'REQUEST_SCRIPT', filename: scenario });
+        }
+        // Hold off on highlighting until content arrives
+        currentScriptLine = line;
+        return;
+    }
+
+    updateScriptHighlight(line);
+}
+
 // ── Execution UI ──────────────────────────────────────────────────────────────
 
 function sendDebugCommand(command: string, extra?: Record<string, unknown>): void {
@@ -209,9 +310,21 @@ function renderExecution(exec: ExecutionState): void {
     }
 }
 
+// ── Pause updates ─────────────────────────────────────────────────────────────
+
+let updatesPaused = false;
+
+function togglePauseUpdates(): void {
+    updatesPaused = !updatesPaused;
+    const btn = document.getElementById('pause-updates-btn')!;
+    btn.textContent = updatesPaused ? 'Resume Updates' : 'Pause Updates';
+    btn.classList.toggle('paused', updatesPaused);
+}
+
 // ── State rendering ───────────────────────────────────────────────────────────
 
 function renderState(state: TyranoState | null): void {
+    if (updatesPaused) return;
     const noTyrano = document.getElementById('no-tyrano')!;
     const gameInfo = document.getElementById('game-info')!;
     const badge = document.getElementById('status-badge')!;
@@ -242,6 +355,12 @@ function renderState(state: TyranoState | null): void {
 
     document.getElementById('current-scenario')!.textContent = stat.current_scenario || '—';
     document.getElementById('current-line')!.textContent = String(stat.current_line ?? '—');
+
+    if (stat.current_scenario) {
+        // stat.current_line is 0-based (parser stores line: i); viewer uses 1-based line numbers
+        const displayLine = stat.current_line != null ? stat.current_line + 1 : null;
+        syncScriptViewer(stat.current_scenario, displayLine);
+    }
 
     renderTree(scene);
     renderVars('vars-container', 'no-vars', stat.f, 'f');
@@ -299,6 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-pause')!.addEventListener('click', () => sendDebugCommand('PAUSE'));
     document.getElementById('btn-step')!.addEventListener('click', () => sendDebugCommand('STEP'));
     document.getElementById('btn-resume')!.addEventListener('click', () => sendDebugCommand('RESUME'));
+    document.getElementById('pause-updates-btn')!.addEventListener('click', togglePauseUpdates);
 });
 
 // ── Messaging ─────────────────────────────────────────────────────────────────
@@ -313,6 +433,14 @@ port.onMessage.addListener((message) => {
     }
     if (message.type === 'OBJECT_DETAILS') {
         renderDetails((message as { type: string; payload: ObjectDetails }).payload);
+    }
+    if (message.type === 'SCRIPT_CONTENT') {
+        const { filename, text } = (message as { type: string; payload: { filename: string; text: string | null } }).payload;
+        if (!text) return;
+        loadedScriptFilename = filename;
+        loadedScriptLines = text.split('\n');
+        lastAutoScrolledLine = null; // reset so first highlight scrolls into view
+        renderScriptLines();
     }
 });
 

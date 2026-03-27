@@ -356,4 +356,14 @@ browser.runtime.onMessage.addListener((message) => {
         sendDebugCommand({ type: command, frameIndex });
         return Promise.resolve({ ok: true });
     }
+
+    if (message.type === 'REQUEST_SCRIPT') {
+        const filename = (message as { type: string; filename: string }).filename;
+        // Resolve relative to the game page's base URL (not the extension URL)
+        const url = new URL('data/scenario/' + filename, document.baseURI).href;
+        return fetch(url)
+            .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+            .then((text) => ({ filename, text }))
+            .catch(() => ({ filename, text: null }));
+    }
 });

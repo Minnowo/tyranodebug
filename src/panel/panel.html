@@ -104,7 +104,8 @@
                 overflow-y: auto;
             }
 
-            #refresh-btn {
+            #refresh-btn,
+            #pause-updates-btn {
                 padding: 5px 14px;
                 background: #313244;
                 color: #cdd6f4;
@@ -112,11 +113,18 @@
                 border-radius: 6px;
                 cursor: pointer;
                 font-size: 12px;
-                margin-left: auto;
             }
 
-            #refresh-btn:hover {
+            #refresh-btn { margin-left: auto; }
+
+            #refresh-btn:hover,
+            #pause-updates-btn:hover {
                 background: #45475a;
+            }
+
+            #pause-updates-btn.paused {
+                background: #45475a;
+                color: #f9e2af;
             }
 
             /* ── Scene tree ── */
@@ -242,6 +250,85 @@
             .type-image     { background: #1a302a; color: #a6e3a1; }
             .type-background { background: #302a1a; color: #fab387; }
 
+            /* ── Script viewer ── */
+
+            #script-viewer {
+                margin-bottom: 16px;
+            }
+
+            #script-viewer .section-title {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+            }
+
+            #script-filename {
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 10px;
+                color: #a6e3a1;
+                font-weight: 400;
+                text-transform: none;
+                letter-spacing: 0;
+            }
+
+            #script-lines {
+                height: 260px;
+                overflow: auto;
+                background: #181825;
+                border-radius: 6px;
+                padding: 4px 0;
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+                font-size: 11px;
+                line-height: 1.6;
+            }
+
+            #script-lines-empty {
+                color: #45475a;
+                padding: 8px 10px;
+                font-size: 11px;
+                font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            }
+
+            .script-line {
+                display: flex;
+                padding: 0 8px;
+                gap: 10px;
+                white-space: pre;
+                min-width: max-content;
+            }
+
+            .script-line:hover {
+                background: #1e1e2e;
+            }
+
+            .script-line-num {
+                color: #45475a;
+                min-width: 3em;
+                text-align: right;
+                flex-shrink: 0;
+                user-select: none;
+            }
+
+            .script-line-text {
+                color: #cdd6f4;
+            }
+
+            /* Comment lines */
+            .script-line-text.ks-comment { color: #585b70; }
+            /* Tag lines */
+            .script-line-text.ks-tag { color: #89b4fa; }
+            /* Label lines */
+            .script-line-text.ks-label { color: #cba6f7; }
+
+            .script-line.current {
+                background: #2a2a3e;
+                border-left: 2px solid #f9e2af;
+                padding-left: 6px;
+            }
+
+            .script-line.current .script-line-num { color: #f9e2af; }
+            .script-line.current .script-line-text { color: #f9e2af; }
+
             /* ── Execution controls ── */
 
             #exec-controls {
@@ -339,6 +426,7 @@
             <h1>tyranodebug</h1>
             <span id="status-badge">no game</span>
             <button id="refresh-btn">Refresh</button>
+            <button id="pause-updates-btn">Pause Updates</button>
         </header>
 
         <div id="no-tyrano">
@@ -354,6 +442,17 @@
                 <div class="info-row">
                     <span class="key">line</span>
                     <span class="value" id="current-line">—</span>
+                </div>
+            </div>
+
+            <!-- Script viewer -->
+            <div id="script-viewer" class="section">
+                <div class="section-title">
+                    Script
+                    <span id="script-filename"></span>
+                </div>
+                <div id="script-lines">
+                    <div id="script-lines-empty">No scenario loaded.</div>
                 </div>
             </div>
 
