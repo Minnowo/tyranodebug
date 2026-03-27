@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**tyranodebug** is a Firefox/Chrome browser extension for debugging TyranoScript games running in the browser. TyranoScript games expose a global `window.TYRANO` object at runtime — the extension reads game state from it via a content script and an injected page-context script.
+**tyranodebug** is a Firefox/Chrome browser extension for debugging TyranoScript games running in the browser. TyranoScript games expose a global `window.TYRANO` object at runtime - the extension reads game state from it via a content script and an injected page-context script.
 
 ## Commands
 
@@ -43,8 +43,8 @@ src/
 ## Message flow
 
 ```
-Panel  ──port──▶  Background  ──tabs.sendMessage──▶  Content  ──postMessage──▶  Injected (page)
-Panel  ◀──port──  Background  ◀──runtime.sendMessage─  Content  ◀──postMessage──  Injected (page)
+Panel  -port->  Background  -tabs.sendMessage->  Content  -postMessage->  Injected (page)
+Panel  <-port-  Background  <-runtime.sendMessage-  Content  <-postMessage-  Injected (page)
 ```
 
 - Panel connects to background via a named port (`devtools:<tabId>`)
@@ -89,4 +89,4 @@ Runs in page context. Wraps `TYRANO.kag.ftag.nextOrder` to implement step-throug
 
 - Icon files (`src/icons/icon16.png`, `icon48.png`, `icon128.png`) are referenced in the manifest but not yet created — add them before publishing.
 - Firefox MV3 background must use `scripts: [...]` not `service_worker` (requires Firefox 128+); this is handled by `firefox.json` override.
-- The content script polls every 1 second; live updates are forwarded background → panel via `runtime.sendMessage`.
+- The content script polls every 1 second; live updates are forwarded background -> panel via `runtime.sendMessage`.
