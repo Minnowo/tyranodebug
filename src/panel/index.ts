@@ -286,7 +286,7 @@ function renderExecution(exec: ExecutionState): void {
         const pmStr = Object.entries(pm)
             .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
             .join(' ');
-        tagBox.textContent = `[${name}${pmStr ? ' ' + pmStr : ''}]${line !== undefined ? `  (line ${line})` : ''}`;
+        tagBox.textContent = `[${name}${pmStr ? ' ' + pmStr : ''}]${line !== undefined ? `  (line ${line + 1})` : ''}`;
         tagBox.style.display = '';
     } else {
         tagBox.style.display = 'none';
