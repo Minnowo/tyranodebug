@@ -4,8 +4,8 @@
  * Communicates with the content script via window.postMessage.
  */
 (function () {
-    const SRC_OUT = '__tyranodebug';      // injected → content
-    const SRC_CMD = '__tyranodebug_cmd';  // content → injected
+    const SRC_OUT = '__tyranodebug'; // injected → content
+    const SRC_CMD = '__tyranodebug_cmd'; // content → injected
 
     let stepMode = false;
     // When true, the next nextOrder call proceeds instead of pausing.

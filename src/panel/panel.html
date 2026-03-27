@@ -115,7 +115,9 @@
                 font-size: 12px;
             }
 
-            #refresh-btn { margin-left: auto; }
+            #refresh-btn {
+                margin-left: auto;
+            }
 
             #refresh-btn:hover,
             #pause-updates-btn:hover {
@@ -245,10 +247,22 @@
                 flex-shrink: 0;
             }
 
-            .type-layer     { background: #1a2a40; color: #89b4fa; }
-            .type-character { background: #2a1a40; color: #cba6f7; }
-            .type-image     { background: #1a302a; color: #a6e3a1; }
-            .type-background { background: #302a1a; color: #fab387; }
+            .type-layer {
+                background: #1a2a40;
+                color: #89b4fa;
+            }
+            .type-character {
+                background: #2a1a40;
+                color: #cba6f7;
+            }
+            .type-image {
+                background: #1a302a;
+                color: #a6e3a1;
+            }
+            .type-background {
+                background: #302a1a;
+                color: #fab387;
+            }
 
             /* ── Script viewer ── */
 
@@ -314,11 +328,17 @@
             }
 
             /* Comment lines */
-            .script-line-text.ks-comment { color: #585b70; }
+            .script-line-text.ks-comment {
+                color: #585b70;
+            }
             /* Tag lines */
-            .script-line-text.ks-tag { color: #89b4fa; }
+            .script-line-text.ks-tag {
+                color: #89b4fa;
+            }
             /* Label lines */
-            .script-line-text.ks-label { color: #cba6f7; }
+            .script-line-text.ks-label {
+                color: #cba6f7;
+            }
 
             .script-line.current {
                 background: #2a2a3e;
@@ -326,8 +346,12 @@
                 padding-left: 6px;
             }
 
-            .script-line.current .script-line-num { color: #f9e2af; }
-            .script-line.current .script-line-text { color: #f9e2af; }
+            .script-line.current .script-line-num {
+                color: #f9e2af;
+            }
+            .script-line.current .script-line-text {
+                color: #f9e2af;
+            }
 
             /* ── Execution controls ── */
 
@@ -350,8 +374,13 @@
                 font-weight: 600;
             }
 
-            .exec-btn:hover { background: #45475a; }
-            .exec-btn:disabled { opacity: 0.4; cursor: default; }
+            .exec-btn:hover {
+                background: #45475a;
+            }
+            .exec-btn:disabled {
+                opacity: 0.4;
+                cursor: default;
+            }
 
             #exec-status {
                 font-size: 11px;
@@ -359,7 +388,9 @@
                 margin-left: 4px;
             }
 
-            #exec-status.stepping { color: #f9e2af; }
+            #exec-status.stepping {
+                color: #f9e2af;
+            }
 
             /* ── Call stack ── */
 
@@ -375,18 +406,26 @@
                 border-radius: 3px;
             }
 
-            .stack-frame:hover { background: #313244; }
+            .stack-frame:hover {
+                background: #313244;
+            }
 
-            .stack-frame .frame-scenario { color: #a6e3a1; }
-            .stack-frame .frame-index    { color: #6c7086; }
-            .stack-frame .frame-drop     {
+            .stack-frame .frame-scenario {
+                color: #a6e3a1;
+            }
+            .stack-frame .frame-index {
+                color: #6c7086;
+            }
+            .stack-frame .frame-drop {
                 margin-left: auto;
                 font-size: 10px;
                 color: #89b4fa;
                 cursor: pointer;
                 display: none;
             }
-            .stack-frame:hover .frame-drop { display: inline; }
+            .stack-frame:hover .frame-drop {
+                display: inline;
+            }
 
             /* ── Current tag ── */
 
@@ -413,7 +452,9 @@
                 line-height: 1.5;
             }
 
-            .log-entry:last-child { border-bottom: none; }
+            .log-entry:last-child {
+                border-bottom: none;
+            }
 
             #text-log {
                 max-height: 200px;
@@ -465,7 +506,7 @@
                     <button class="exec-btn" id="btn-resume">Resume</button>
                     <span id="exec-status">running</span>
                 </div>
-                <div id="current-tag-box" style="display:none"></div>
+                <div id="current-tag-box" style="display: none"></div>
             </div>
 
             <div class="panels">
@@ -507,14 +548,14 @@
                     <div class="section">
                         <div class="section-title">Call stack</div>
                         <div id="call-stack">
-                            <span style="color:#6c7086">—</span>
+                            <span style="color: #6c7086">—</span>
                         </div>
                     </div>
 
                     <div class="section">
                         <div class="section-title">Text log</div>
                         <div id="text-log">
-                            <span style="color:#6c7086">—</span>
+                            <span style="color: #6c7086">—</span>
                         </div>
                     </div>
                 </div>
@@ -524,7 +565,7 @@
             <div id="inspector">
                 <div class="section-title">Inspector</div>
                 <div id="inspector-empty">Click an item in the tree to inspect it.</div>
-                <div id="inspector-content" style="display:none">
+                <div id="inspector-content" style="display: none">
                     <div id="inspector-header"></div>
                     <div id="inspector-rows"></div>
                 </div>

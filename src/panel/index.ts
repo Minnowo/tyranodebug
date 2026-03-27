@@ -1,5 +1,12 @@
 import browser from 'webextension-polyfill';
-import type { CallFrame, ExecutionState, GameObjectNode, GameObjectType, ObjectDetails, TyranoState } from '../types/tyrano';
+import type {
+    CallFrame,
+    ExecutionState,
+    GameObjectNode,
+    GameObjectType,
+    ObjectDetails,
+    TyranoState,
+} from '../types/tyrano';
 
 const tabId = browser.devtools.inspectedWindow.tabId;
 const port = browser.runtime.connect({ name: `devtools:${tabId}` });
@@ -13,7 +20,8 @@ const port = browser.runtime.connect({ name: `devtools:${tabId}` });
 function captureOpenState(container: HTMLElement): Set<string> {
     const open = new Set<string>();
     container.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((det) => {
-        const sel = det.querySelector<HTMLElement>('[data-highlight-selector]')?.dataset.highlightSelector;
+        const sel = det.querySelector<HTMLElement>('[data-highlight-selector]')?.dataset
+            .highlightSelector;
         if (sel) open.add(sel);
     });
     return open;
@@ -26,10 +34,14 @@ let savedOpenState: Set<string> | null = null;
 
 function nodeSelector(node: GameObjectNode): string {
     switch (node.type) {
-        case 'layer':      return `#tyrano_base .${node.name}_fore`;
-        case 'character':  return `#tyrano_base .tyrano_chara.${node.name}`;
-        case 'image':      return `#tyrano_base img[src*="${node.name}"]`;
-        case 'background': return node.layerName ? `#tyrano_base .${node.layerName}_fore` : '#tyrano_base';
+        case 'layer':
+            return `#tyrano_base .${node.name}_fore`;
+        case 'character':
+            return `#tyrano_base .tyrano_chara.${node.name}`;
+        case 'image':
+            return `#tyrano_base img[src*="${node.name}"]`;
+        case 'background':
+            return node.layerName ? `#tyrano_base .${node.layerName}_fore` : '#tyrano_base';
     }
 }
 
@@ -124,12 +136,12 @@ function renderDetails(details: ObjectDetails): void {
         `<div class="info-row"><span class="key">${k}</span><span class="value">${v}</span></div>`;
 
     let html = '';
-    if (details.x !== undefined)     html += field('position', `${details.x}, ${details.y}  (game px)`);
-    if (details.width !== undefined)  html += field('size', `${details.width} × ${details.height}`);
-    if (details.zIndex)               html += field('z-index', details.zIndex);
-    if (details.opacity)              html += field('opacity', details.opacity);
-    if (details.tagName)              html += field('element', `&lt;${details.tagName}&gt;`);
-    if (details.src)                  html += field('src', `<span class="inspector-path">${details.src}</span>`);
+    if (details.x !== undefined) html += field('position', `${details.x}, ${details.y}  (game px)`);
+    if (details.width !== undefined) html += field('size', `${details.width} × ${details.height}`);
+    if (details.zIndex) html += field('z-index', details.zIndex);
+    if (details.opacity) html += field('opacity', details.opacity);
+    if (details.tagName) html += field('element', `&lt;${details.tagName}&gt;`);
+    if (details.src) html += field('src', `<span class="inspector-path">${details.src}</span>`);
     rows.innerHTML = html;
 }
 
@@ -137,7 +149,7 @@ function renderDetails(details: ObjectDetails): void {
 
 let loadedScriptFilename: string | null = null;
 let loadedScriptLines: string[] = [];
-let pendingScenario: string | null = null;   // scenario requested but not yet loaded
+let pendingScenario: string | null = null; // scenario requested but not yet loaded
 let currentScriptLine: number | null = null;
 // Track the last line we actually scrolled to — only scroll when line changes
 let lastAutoScrolledLine: number | null = null;
@@ -221,8 +233,10 @@ function syncScriptViewer(scenario: string, line: number | null): void {
             loadedScriptFilename = null;
             loadedScriptLines = [];
             // Clear stale lines
-            document.getElementById('script-lines')!
-                .querySelectorAll('.script-line').forEach((el) => el.remove());
+            document
+                .getElementById('script-lines')!
+                .querySelectorAll('.script-line')
+                .forEach((el) => el.remove());
             document.getElementById('script-lines-empty')!.style.display = '';
             port.postMessage({ type: 'REQUEST_SCRIPT', filename: scenario });
         }
@@ -344,7 +358,13 @@ function renderState(state: TyranoState | null): void {
     gameInfo.style.display = '';
 
     if (!execution.isStepping) {
-        badge.textContent = stat.is_skip ? 'skipping' : stat.is_auto ? 'auto' : isActive ? 'active' : 'idle';
+        badge.textContent = stat.is_skip
+            ? 'skipping'
+            : stat.is_auto
+              ? 'auto'
+              : isActive
+                ? 'active'
+                : 'idle';
         badge.classList.toggle('active', isActive);
         badge.classList.remove('stepping');
     } else {
@@ -368,7 +388,12 @@ function renderState(state: TyranoState | null): void {
     renderExecution(execution);
 }
 
-function renderVars(containerId: string, emptyId: string, vars: Record<string, unknown>, prefix: string): void {
+function renderVars(
+    containerId: string,
+    emptyId: string,
+    vars: Record<string, unknown>,
+    prefix: string
+): void {
     const container = document.getElementById(containerId)!;
     const empty = document.getElementById(emptyId)!;
     const entries = Object.entries(vars);
@@ -415,9 +440,13 @@ document.addEventListener('click', (e) => {
 // ── Execution control buttons ─────────────────────────────────────────────────
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('btn-pause')!.addEventListener('click', () => sendDebugCommand('PAUSE'));
+    document
+        .getElementById('btn-pause')!
+        .addEventListener('click', () => sendDebugCommand('PAUSE'));
     document.getElementById('btn-step')!.addEventListener('click', () => sendDebugCommand('STEP'));
-    document.getElementById('btn-resume')!.addEventListener('click', () => sendDebugCommand('RESUME'));
+    document
+        .getElementById('btn-resume')!
+        .addEventListener('click', () => sendDebugCommand('RESUME'));
     document.getElementById('pause-updates-btn')!.addEventListener('click', togglePauseUpdates);
 });
 
@@ -435,7 +464,9 @@ port.onMessage.addListener((message) => {
         renderDetails((message as { type: string; payload: ObjectDetails }).payload);
     }
     if (message.type === 'SCRIPT_CONTENT') {
-        const { filename, text } = (message as { type: string; payload: { filename: string; text: string | null } }).payload;
+        const { filename, text } = (
+            message as { type: string; payload: { filename: string; text: string | null } }
+        ).payload;
         if (!text) return;
         loadedScriptFilename = filename;
         loadedScriptLines = text.split('\n');

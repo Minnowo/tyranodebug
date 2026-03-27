@@ -46,7 +46,12 @@ browser.runtime.onConnect.addListener((port) => {
             browser.tabs
                 .sendMessage(tabId, message)
                 .then((result) => port.postMessage({ type: 'SCRIPT_CONTENT', payload: result }))
-                .catch(() => port.postMessage({ type: 'SCRIPT_CONTENT', payload: { filename: message.filename, text: null } }));
+                .catch(() =>
+                    port.postMessage({
+                        type: 'SCRIPT_CONTENT',
+                        payload: { filename: message.filename, text: null },
+                    })
+                );
         }
     });
 });

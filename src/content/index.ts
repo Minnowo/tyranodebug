@@ -1,5 +1,13 @@
 import browser from 'webextension-polyfill';
-import type { CallFrame, CurrentTag, ExecutionState, GameObjectNode, ObjectDetails, TyranoCharaDef, TyranoState } from '../types/tyrano';
+import type {
+    CallFrame,
+    CurrentTag,
+    ExecutionState,
+    GameObjectNode,
+    ObjectDetails,
+    TyranoCharaDef,
+    TyranoState,
+} from '../types/tyrano';
 
 // Firefox wraps the page window in an Xray sandbox that hides JS globals.
 // wrappedJSObject bypasses this and exposes the real page window.
@@ -126,7 +134,10 @@ function getExecutionState(): ExecutionState {
                 index: Number(f.index),
                 storage: String(f.storage ?? ''),
                 caller: f.caller
-                    ? { storage: String(f.caller.storage ?? ''), target: String(f.caller.target ?? '') }
+                    ? {
+                          storage: String(f.caller.storage ?? ''),
+                          target: String(f.caller.target ?? ''),
+                      }
                     : undefined,
             });
         }
@@ -144,10 +155,14 @@ function getExecutionState(): ExecutionState {
             if (tag.pm) {
                 for (const key in tag.pm) {
                     const val = tag.pm[key];
-                    pm[key] = (typeof val === 'object' && val !== null) ? String(val) : val;
+                    pm[key] = typeof val === 'object' && val !== null ? String(val) : val;
                 }
             }
-            currentTag = { name: String(tag.name ?? ''), line: tag.line != null ? Number(tag.line) : undefined, pm };
+            currentTag = {
+                name: String(tag.name ?? ''),
+                line: tag.line != null ? Number(tag.line) : undefined,
+                pm,
+            };
         }
     }
 
@@ -157,7 +172,9 @@ function getExecutionState(): ExecutionState {
     if (rawBacklog) {
         const start = Math.max(0, rawBacklog.length - 20);
         for (let i = start; i < rawBacklog.length; i++) {
-            const text = String(rawBacklog[i]).replace(/<[^>]+>/g, '').trim();
+            const text = String(rawBacklog[i])
+                .replace(/<[^>]+>/g, '')
+                .trim();
             if (text) backlog.push(text);
         }
     }
@@ -175,7 +192,12 @@ function getTyranoState(): TyranoState | null {
     const charas: Record<string, TyranoCharaDef> = {};
     if (stat.charas) {
         for (const [name, def] of Object.entries(stat.charas)) {
-            charas[name] = { name: def.name, storage: def.storage, is_show: def.is_show, layer: def.layer };
+            charas[name] = {
+                name: def.name,
+                storage: def.storage,
+                is_show: def.is_show,
+                layer: def.layer,
+            };
         }
     }
 
@@ -268,7 +290,11 @@ function highlightElement(selector: string, type: string, name: string): void {
 // ── Inspector ─────────────────────────────────────────────────────────────────
 
 function toPath(url: string): string {
-    try { return new URL(url).pathname; } catch { return url; }
+    try {
+        return new URL(url).pathname;
+    } catch {
+        return url;
+    }
 }
 
 function getElementDetails(selector: string, type: string, name: string): ObjectDetails {
