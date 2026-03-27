@@ -131,6 +131,7 @@ function getExecutionState(): ExecutionState {
         for (let i = 0; i < rawStack.length; i++) {
             const f = rawStack[i];
             callStack.push({
+                calling_line_number: kag.ftag.array_tag[Number(f.index)]?.line ?? -1,
                 index: Number(f.index),
                 storage: String(f.storage ?? ''),
                 caller: f.caller

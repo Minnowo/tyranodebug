@@ -304,7 +304,10 @@ function renderExecution(exec: ExecutionState): void {
             div.className = 'stack-frame';
             div.innerHTML =
                 `<span class="frame-scenario">${frame.storage}</span>` +
-                `<span class="frame-index">:${frame.index}</span>` +
+                (frame.caller && frame.caller['target']
+                    ? `<span class="frame-target">${frame.caller['target']}</span>`
+                    : '') +
+                `<span class="frame-index">called@${frame.calling_line_number + 1} (tag_idx=${frame.index})</span>` +
                 `<span class="frame-drop" data-frame-index="${i}">drop here</span>`;
             callStackEl.appendChild(div);
         }

@@ -4,6 +4,8 @@
  */
 
 export interface CallFrame {
+    /** the line number of the tag that calls to this frame */
+    calling_line_number: number;
     /** current_order_index at the time of the [call] — return address */
     index: number;
     /** Scenario file to return to */

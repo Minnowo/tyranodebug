@@ -28,7 +28,7 @@
 
         // Store without bind so we forward the original 'this' (the ftag instance)
         // when calling original.call(this) inside the wrapper.
-        const original: (this: unknown) => void = kag.ftag.nextOrder;
+        const ogKagNextOrder: (this: unknown) => void = kag.ftag.nextOrder;
 
         kag.ftag.nextOrder = function (this: unknown) {
             if (stepMode && !stepAllowed) {
@@ -39,8 +39,41 @@
             }
             stepAllowed = false;
             (window as any).__tyranodebug_stepping = stepMode;
-            original.call(this);
+            ogKagNextOrder.call(this);
         };
+
+        /*
+        // Debugging of the call stack to understand so I could fix drop to frame.
+        type Stack = {
+            index : number;
+            storage:  string;
+            auto_next: boolean;
+            caller : any,
+        };
+        const myStack:Stack[] = [];
+        const ogKag_tag_call: (this: unknown, pm: any) => void = kag.tag.call.start;
+        kag.tag.call.start = function(this: any, pm: any) {
+
+            console.info("doing call start", this, pm);
+
+            myStack.push(
+                {
+                    index : this.kag.ftag.current_order_index as number,
+                    storage:  this.kag.stat.current_scenario as string,
+                    auto_next: pm.auto_next as boolean,
+                    caller : pm,
+                }
+            );
+
+            const stackTrace = [];
+            for(let i = 0; i < myStack.length; i++){
+                const stck = myStack[i];
+                stackTrace.push(`frame ${stck.storage} ${stck.index} calls to ${stck.caller.target}`);
+            }
+            console.info(stackTrace.join("\n"));
+            ogKag_tag_call.call(this, pm);
+        };
+        */
 
         window.addEventListener('message', (e: MessageEvent) => {
             if (e.source !== window || e.data?.source !== SRC_CMD) return;
@@ -87,6 +120,7 @@
             case 'DROP_FRAME': {
                 const frameIndex = data.frameIndex as number;
                 const stack: any[] = kag.stat?.stack?.call;
+                console.info('got stack: ', stack);
                 if (!Array.isArray(stack) || frameIndex < 0 || frameIndex >= stack.length) return;
 
                 const frame = stack[frameIndex];
@@ -94,14 +128,14 @@
                 // Remove this frame and all frames above it (more recent calls)
                 kag.stat.stack.call = stack.slice(0, frameIndex);
 
-                // Jump to the return address stored in the frame.
+                // Jump to the return address stored in the frame - 1.
                 // nextOrderWithIndex(index, storage) sets current_order_index=index,
                 // then calls nextOrder() which increments to index+1 and executes
-                // array_tag[index+1] — the tag after the [call] that created this frame.
+                // array_tag[index+1], this will be the [call] method again.
                 stepMode = false;
                 stepAllowed = false;
                 (window as any).__tyranodebug_stepping = false;
-                kag.ftag.nextOrderWithIndex(frame.index, frame.storage);
+                kag.ftag.nextOrderWithIndex(frame.index - 1, frame.storage);
                 break;
             }
         }
